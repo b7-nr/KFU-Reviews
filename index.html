@@ -68,7 +68,6 @@
         .insta-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); color: white !important; padding: 10px 22px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1rem; transition: transform 0.2s, box-shadow 0.2s; margin-top: 15px; }
         .insta-btn:hover { transform: scale(1.05); box-shadow: 0 4px 10px rgba(220, 39, 67, 0.4); }
 
-        /* تنسيق توقيع الصانع والذكاء الاصطناعي */
         .creator-badge {
             display: inline-flex;
             align-items: center;
@@ -82,10 +81,7 @@
             color: var(--text);
             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
         }
-        .creator-name {
-            font-weight: bold;
-            color: var(--secondary);
-        }
+        .creator-name { font-weight: bold; color: var(--secondary); }
         .ai-tag {
             background: linear-gradient(135deg, #3b82f6, #8b5cf6);
             color: white;
@@ -162,7 +158,7 @@
                     <label>تجربتك الأكاديمية</label>
                     <textarea id="reviewText" maxlength="500" placeholder="اكتب عن تجربتك فقط (الحد الأقصى 500 حرف)..." required></textarea>
                 </div>
-                <button type="submit" class="btn">إرسال التقييم للمراجعة</button>
+                <button type="submit" id="submitReviewBtn" class="btn">إرسال التقييم للمراجعة</button>
             </form>
         </div>
 
@@ -178,7 +174,7 @@
                     <input type="text" id="suggestDept" maxlength="50" list="suggestCoursesList" placeholder="مثال: كالك" required>
                     <datalist id="suggestCoursesList"></datalist>
                 </div>
-                <button type="submit" class="btn btn-outline">إرسال الاقتراح</button>
+                <button type="submit" id="submitSuggestBtn" class="btn btn-outline">إرسال الاقتراح</button>
             </form>
         </div>
     </div>
@@ -240,7 +236,6 @@
             setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
         }
 
-        // نسخ رابط مباشر للدكتور
         function shareDoctor(docId, docName) {
             const shareUrl = `${window.location.origin}${window.location.pathname}?doc=${docId}`;
             navigator.clipboard.writeText(shareUrl).then(() => {
@@ -259,46 +254,261 @@
         }
 
         async function loadData() {
-            const [settingsRes, doctorsRes] = await Promise.all([
-                supabaseClient.from('settings').select('*').eq('setting_key', 'banner_image').single(),
-                supabaseClient.from('doctors').select(`*, reviews (*)`)
-            ]);
-            
-            const settings = settingsRes.data;
-            if (settings && settings.setting_value && sessionStorage.getItem('bannerClosed') !== 'true') {
-                document.getElementById('bannerImage').src = settings.setting_value;
-                document.getElementById('bannerContainer').style.display = 'block';
-            }
+            try {
+                const [settingsRes, doctorsRes] = await Promise.all([
+                    supabaseClient.from('settings').select('*').eq('setting_key', 'banner_image').maybeSingle(),
+                    supabaseClient.from('doctors').select(`*, reviews (*)`)
+                ]);
+                
+                const settings = settingsRes.data;
+                if (settings && settings.setting_value && sessionStorage.getItem('bannerClosed') !== 'true') {
+                    document.getElementById('bannerImage').src = settings.setting_value;
+                    document.getElementById('bannerContainer').style.display = 'block';
+                }
 
-            if (doctorsRes.error) {
-                document.getElementById('doctorList').innerHTML = '<p style="color:red; text-align:center;">حدث خطأ في الاتصال بقاعدة البيانات.</p>';
+                if (doctorsRes.error) {
+                    console.error(doctorsRes.error);
+                    document.getElementById('doctorList').innerHTML = '<p style="color:#ef4444; text-align:center;">حدث خطأ في الاتصال بقاعدة البيانات.</p>';
+                    return;
+                }
+                
+                const doctors = doctorsRes.data || [];
+                let totalReviews = 0, totalRatingSum = 0;
+
+                doctors.forEach(doc => {
+                    const approved = (doc.reviews || []).filter(r => r.is_approved);
+                    totalReviews += approved.length;
+                    totalRatingSum += approved.reduce((sum, r) => sum + r.rating, 0);
+                });
+
+                const globalAvg = totalReviews > 0 ? (totalRatingSum / totalReviews) : 3.5;
+                const minVotes = 3;
+
+                allDoctors = doctors.map(doc => {
+                    const approved = (doc.reviews || []).filter(r => r.is_approved);
+                    const count = approved.length;
+                    let avg = 0;
+                    let weightedScore = 0;
+
+                    if (count > 0) {
+                        avg = parseFloat((approved.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1));
+                        weightedScore = ((count / (count + minVotes)) * avg) + ((minVotes / (count + minVotes)) * globalAvg);
+                    }
+                    return { ...doc, approvedReviews: approved, avgRating: avg, reviewCount: count, weightedScore };
+                });
+
+                allDoctors.sort((a, b) => b.weightedScore - a.weightedScore);
+
+                document.getElementById('statDoctors').textContent = allDoctors.length;
+                document.getElementById('statReviews').textContent = totalReviews;
+                document.getElementById('statAvg').textContent = totalReviews > 0 ? (totalRatingSum / totalReviews).toFixed(1) : '—';
+
+                populateFilters();
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const sharedDocId = urlParams.get('doc');
+                if (sharedDocId) {
+                    const foundDoc = allDoctors.find(d => String(d.id) === String(sharedDocId));
+                    if (foundDoc) {
+                        document.getElementById('listTitle').textContent = `📌 تقييمات: ${foundDoc.name}`;
+                        document.getElementById('resetViewBtn').style.display = 'inline-block';
+                        renderDoctors([foundDoc]);
+                        return;
+                    }
+                }
+
+                displayTop5();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('doctorList').innerHTML = '<p style="color:#ef4444; text-align:center;">حدث خطأ غير متوقع أثناء تحميل البيانات.</p>';
+            }
+        }
+
+        function populateFilters() {
+            const departments = [...new Set(allDoctors.map(d => d.department).filter(Boolean))].sort();
+            const courseFilter = document.getElementById('courseFilter');
+            const reviewCourseSelect = document.getElementById('reviewCourseSelect');
+            const suggestCoursesList = document.getElementById('suggestCoursesList');
+
+            courseFilter.innerHTML = '<option value="">كل الأقسام والمقررات</option>';
+            reviewCourseSelect.innerHTML = '<option value="">-- اختر القسم --</option>';
+            suggestCoursesList.innerHTML = '';
+
+            departments.forEach(dept => {
+                const escapedDept = escapeHTML(dept);
+                courseFilter.innerHTML += `<option value="${escapedDept}">${escapedDept}</option>`;
+                reviewCourseSelect.innerHTML += `<option value="${escapedDept}">${escapedDept}</option>`;
+                suggestCoursesList.innerHTML += `<option value="${escapedDept}">`;
+            });
+        }
+
+        function displayTop5() {
+            document.getElementById('listTitle').textContent = '🏆 أعلى 5 دكاترة تقييماً';
+            document.getElementById('resetViewBtn').style.display = 'none';
+            const top5 = allDoctors.filter(d => d.reviewCount > 0).slice(0, 5);
+            renderDoctors(top5.length > 0 ? top5 : allDoctors.slice(0, 5));
+        }
+
+        function filterDoctors() {
+            const dept = document.getElementById('courseFilter').value;
+            const query = document.getElementById('nameSearch').value.trim().toLowerCase();
+
+            if (!dept && !query) {
+                displayTop5();
                 return;
             }
+
+            document.getElementById('listTitle').textContent = '🔍 نتائج البحث والتصفية';
+            document.getElementById('resetViewBtn').style.display = 'inline-block';
+
+            const filtered = allDoctors.filter(doc => {
+                const matchDept = !dept || doc.department === dept;
+                const matchQuery = !query || 
+                    (doc.name && doc.name.toLowerCase().includes(query)) || 
+                    (doc.department && doc.department.toLowerCase().includes(query));
+                return matchDept && matchQuery;
+            });
+
+            renderDoctors(filtered);
+        }
+
+        function renderDoctors(list) {
+            const container = document.getElementById('doctorList');
+            if (!list || list.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:20px;">لا توجد نتائج مطابقة.</p>';
+                return;
+            }
+
+            container.innerHTML = list.map(doc => {
+                const starsDisplay = doc.reviewCount > 0 
+                    ? `${'⭐'.repeat(Math.round(doc.avgRating))} (${doc.avgRating} / 5 من ${doc.reviewCount} تقييم)`
+                    : 'لا توجد تقييمات منشورة بعد';
+
+                const reviewsHtml = doc.approvedReviews.slice(0, 2).map(r => `
+                    <div class="review-preview">
+                        <div style="font-size:0.8rem; color:#f59e0b; margin-bottom:4px;">${'⭐'.repeat(r.rating)}</div>
+                        <div>${escapeHTML(r.comment)}</div>
+                    </div>
+                `).join('');
+
+                const extraReviewsHtml = doc.approvedReviews.slice(2).map(r => `
+                    <div class="review-preview extra-review-${doc.id}" style="display:none;">
+                        <div style="font-size:0.8rem; color:#f59e0b; margin-bottom:4px;">${'⭐'.repeat(r.rating)}</div>
+                        <div>${escapeHTML(r.comment)}</div>
+                    </div>
+                `).join('');
+
+                const showMoreBtn = doc.approvedReviews.length > 2 
+                    ? `<button class="show-more-btn" onclick="toggleMoreReviews('${doc.id}', this)">عرض كل التقييمات (${doc.approvedReviews.length})</button>` 
+                    : '';
+
+                return `
+                    <div class="doctor-card">
+                        <div class="doctor-header">
+                            <div>
+                                <h3 class="doctor-name">${escapeHTML(doc.name)}</h3>
+                                <div class="doctor-dept">📚 ${escapeHTML(doc.department || 'غير محدد')}</div>
+                            </div>
+                            <button class="share-btn" onclick="shareDoctor('${doc.id}', '${escapeHTML(doc.name)}')">🔗 مشاركة</button>
+                        </div>
+                        <div class="stars">${starsDisplay}</div>
+                        ${reviewsHtml}
+                        ${extraReviewsHtml}
+                        ${showMoreBtn}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleMoreReviews(docId, btn) {
+            const extras = document.querySelectorAll(`.extra-review-${docId}`);
+            const isHidden = extras[0]?.style.display === 'none';
+            extras.forEach(el => el.style.display = isHidden ? 'block' : 'none');
+            btn.textContent = isHidden ? 'إخفاء التقييمات الإضافية' : `عرض كل التقييمات (${extras.length + 2})`;
+        }
+
+        document.getElementById('courseFilter').addEventListener('change', filterDoctors);
+        document.getElementById('nameSearch').addEventListener('input', filterDoctors);
+
+        document.getElementById('reviewCourseSelect').addEventListener('change', function() {
+            const selectedDept = this.value;
+            const docSelect = document.getElementById('reviewDoctorSelect');
+            docSelect.innerHTML = '<option value="">-- اختر الدكتور --</option>';
             
-            const doctors = doctorsRes.data;
-            let totalReviews = 0, totalRatingSum = 0;
-
-            doctors.forEach(doc => {
-                const approved = (doc.reviews || []).filter(r => r.is_approved);
-                totalReviews += approved.length;
-                totalRatingSum += approved.reduce((sum, r) => sum + r.rating, 0);
+            const filteredDocs = allDoctors.filter(d => d.department === selectedDept);
+            filteredDocs.forEach(doc => {
+                docSelect.innerHTML += `<option value="${doc.id}">${escapeHTML(doc.name)}</option>`;
             });
+        });
 
-            const globalAvg = totalReviews > 0 ? (totalRatingSum / totalReviews) : 3.5;
-            const minVotes = 3;
+        document.getElementById('reviewForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const doctorId = document.getElementById('reviewDoctorSelect').value;
+            const rating = parseInt(document.getElementById('reviewRating').value, 10);
+            const comment = document.getElementById('reviewText').value.trim();
+            const btn = document.getElementById('submitReviewBtn');
 
-            allDoctors = doctors.map(doc => {
-                const approved = (doc.reviews || []).filter(r => r.is_approved);
-                const count = approved.length;
-                let avg = 0;
-                let weightedScore = 0;
+            if (!doctorId || !comment) return;
 
-                if (count > 0) {
-                    avg = parseFloat((approved.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1));
-                    weightedScore = ((count / (count + minVotes)) * avg) + ((minVotes / (count + minVotes)) * globalAvg);
-                }
-                return { ...doc, avgRating: avg, reviewCount: count, weightedScore };
-            });
+            const reviewedDocs = JSON.parse(localStorage.getItem('reviewed_doctors') || '[]');
+            if (reviewedDocs.includes(String(doctorId))) {
+                showAlert('لقد قمت بتقييم هذا الدكتور مسبقاً.', 'error');
+                return;
+            }
 
-            allDoctors.sort((a, b) => b.weightedScore - a
+            btn.disabled = true;
+            btn.textContent = 'جارٍ الإرسال...';
 
+            const { error } = await supabaseClient.from('reviews').insert([{
+                doctor_id: doctorId,
+                rating: rating,
+                comment: comment,
+                is_approved: false
+            }]);
+
+            btn.disabled = false;
+            btn.textContent = 'إرسال التقييم للمراجعة';
+
+            if (error) {
+                console.error(error);
+                showAlert('تعذر إرسال التقييم. تأكد من صلاحيات الإضافة (INSERT) في قاعدة البيانات.', 'error');
+            } else {
+                reviewedDocs.push(String(doctorId));
+                localStorage.setItem('reviewed_doctors', JSON.stringify(reviewedDocs));
+                document.getElementById('reviewForm').reset();
+                showAlert('تم إرسال تقييمك بنجاح وسيظهر بعد المراجعة! ✅', 'success');
+            }
+        });
+
+        document.getElementById('suggestionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('suggestName').value.trim();
+            const department = document.getElementById('suggestDept').value.trim();
+            const btn = document.getElementById('submitSuggestBtn');
+
+            if (!name || !department) return;
+
+            btn.disabled = true;
+            btn.textContent = 'جارٍ الإرسال...';
+
+            const { error } = await supabaseClient.from('suggestions').insert([{
+                name: name,
+                department: department
+            }]);
+
+            btn.disabled = false;
+            btn.textContent = 'إرسال الاقتراح';
+
+            if (error) {
+                console.error(error);
+                showAlert('تعذر إرسال الاقتراح حالياً.', 'error');
+            } else {
+                document.getElementById('suggestionForm').reset();
+                showAlert('تم إرسال اقتراحك بنجاح، شكراً لمساهمتك! 💡', 'success');
+            }
+        });
+
+        loadData();
+    </script>
+</body>
+</html>
