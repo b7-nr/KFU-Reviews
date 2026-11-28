@@ -64,9 +64,40 @@
         .alert-error { background: #991b1b; color: #fee2e2; border: 1px solid #ef4444; }
         
         .loader { text-align: center; color: var(--secondary); padding: 20px; }
-        footer { text-align: center; padding: 20px; font-size: 0.8rem; color: #94a3b8; margin-top: 40px; border-top: 1px solid var(--border); }
-        .insta-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); color: white !important; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1rem; transition: transform 0.2s, box-shadow 0.2s; margin-top: 15px; }
+        footer { text-align: center; padding: 25px 15px; font-size: 0.85rem; color: #94a3b8; margin-top: 40px; border-top: 1px solid var(--border); }
+        .insta-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); color: white !important; padding: 10px 22px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1rem; transition: transform 0.2s, box-shadow 0.2s; margin-top: 15px; }
         .insta-btn:hover { transform: scale(1.05); box-shadow: 0 4px 10px rgba(220, 39, 67, 0.4); }
+
+        /* تنسيق توقيع الصانع والذكاء الاصطناعي */
+        .creator-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+            padding: 8px 18px;
+            border-radius: 50px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            font-size: 0.88rem;
+            color: var(--text);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .creator-name {
+            font-weight: bold;
+            color: var(--secondary);
+        }
+        .ai-tag {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
     </style>
 </head>
 <body>
@@ -91,8 +122,8 @@
         </div>
 
         <div class="list-header">
-            <h2 id="listTitle" style="font-size: 1.2rem; margin: 0;">🏆 أفضل 5 دكاترة</h2>
-            <button id="resetViewBtn" class="reset-view-btn" onclick="resetToTop5()">عرض أفضل 5 دكاترة</button>
+            <h2 id="listTitle" style="font-size: 1.2rem; margin: 0;">🏆 أعلى 5 دكاترة تقييماً</h2>
+            <button id="resetViewBtn" class="reset-view-btn" onclick="resetToTop5()">عرض أعلى 5 دكاترة تقييماً</button>
         </div>
         
         <div class="filter-row">
@@ -155,12 +186,14 @@
     <footer>
         <strong>سياسة الخصوصية:</strong> هذا الموقع منصة لنقل تجارب الطلاب الأكاديمية. نحن نحذف أي محتوى يتضمن تشهيراً أو إساءة.
         <br>
-        <a href="https://www.instagram.com/b7nr_?bqrl=aWN4eXA3emgwemg0&utm_source=qr" target="_blank" rel="noopener noreferrer" class="insta-btn">
+        <a href="https://www.instagram.com/b7nr_?bqrl=aWN4eXA3emgwemg0&utm_source=qr" target="_blank" rel="noopener noreferrer" class="insta-btn" dir="ltr">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-            تشرف وتنور
+            <span>b7nr_</span>
         </a>
-        <div style="margin-top: 20px; font-size: 0.9rem; color: #94a3b8;">
-            صنع بواسطة: <strong style="color: var(--secondary);">بو عقيل</strong>
+        <br>
+        <div class="creator-badge">
+            <span>صنع بواسطة: <span class="creator-name">بو عقيل</span></span>
+            <span class="ai-tag" dir="ltr">🩵 by AI</span>
         </div>
     </footer>
 
@@ -267,192 +300,4 @@
                 return { ...doc, avgRating: avg, reviewCount: count, weightedScore };
             });
 
-            allDoctors.sort((a, b) => b.weightedScore - a.weightedScore);
-
-            const departments = [...new Set(doctors.map(d => d.department).filter(Boolean))];
-            const deptsHTML = departments.map(dept => `<option value="${escapeHTML(dept)}">${escapeHTML(dept)}</option>`).join('');
-            
-            document.getElementById('courseFilter').innerHTML = '<option value="">كل الأقسام والمقررات</option>' + deptsHTML;
-            document.getElementById('reviewCourseSelect').innerHTML = '<option value="">-- اختر القسم --</option>' + deptsHTML;
-            document.getElementById('suggestCoursesList').innerHTML = departments.map(dept => `<option value="${escapeHTML(dept)}">`).join('');
-
-            document.getElementById('statDoctors').textContent = doctors.length;
-            document.getElementById('statReviews').textContent = totalReviews;
-            document.getElementById('statAvg').textContent = totalReviews > 0 ? (totalRatingSum / totalReviews).toFixed(1) : '0.0';
-
-            // التحقق من وجود رابط مشاركة لدكتور محدد (?doc=ID)
-            const urlParams = new URLSearchParams(window.location.search);
-            const sharedDocId = urlParams.get('doc');
-            if (sharedDocId) {
-                const targetDoc = allDoctors.find(d => String(d.id) === String(sharedDocId));
-                if (targetDoc) {
-                    document.getElementById('listTitle').textContent = '📌 الدكتور المشارَك';
-                    document.getElementById('resetViewBtn').style.display = 'inline-block';
-                    renderDoctors([targetDoc]);
-                    return;
-                }
-            }
-
-            displayTop5();
-        }
-
-        function displayTop5() {
-            document.getElementById('listTitle').textContent = '🏆 أفضل 5 دكاترة';
-            const top5 = allDoctors.filter(d => d.reviewCount > 0).slice(0, 5);
-            renderDoctors(top5.length > 0 ? top5 : allDoctors.slice(0, 5));
-        }
-
-        function renderDoctors(doctorsList) {
-            const doctorListDiv = document.getElementById('doctorList');
-            if (doctorsList.length === 0) {
-                doctorListDiv.innerHTML = '<p style="text-align:center;">لا توجد نتائج مطابقة.</p>';
-                return;
-            }
-            doctorListDiv.innerHTML = doctorsList.map(doc => {
-                const approvedReviews = (doc.reviews || []).filter(r => r.is_approved);
-                const initialReviews = approvedReviews.slice(0, 2);
-                const hiddenReviews = approvedReviews.slice(2);
-
-                const initialHTML = initialReviews.map(r => `<div class="review-preview">"${escapeHTML(r.review_text)}"</div>`).join('');
-                const hiddenHTML = hiddenReviews.length > 0 ? `
-                    <div id="more-reviews-${doc.id}" style="display:none;">
-                        ${hiddenReviews.map(r => `<div class="review-preview">"${escapeHTML(r.review_text)}"</div>`).join('')}
-                    </div>
-                    <button type="button" class="show-more-btn" onclick="toggleReviews('${doc.id}', this, ${hiddenReviews.length})">
-                        عرض باقي التقييمات (${hiddenReviews.length}+)
-                    </button>
-                ` : '';
-
-                const stars = doc.avgRating > 0 ? '⭐'.repeat(Math.round(doc.avgRating)) : 'لا يوجد تقييم';
-                const ratingText = doc.avgRating > 0 ? `(${doc.avgRating} من ${doc.reviewCount} تقييم)` : '';
-                const docName = doc.name === 'غير محدد' ? 'شعبة / قسم جديد' : escapeHTML(doc.name);
-                
-                return `
-                    <div class="doctor-card">
-                        <div class="doctor-header">
-                            <div class="doctor-name">${docName}</div>
-                            <button type="button" class="share-btn" onclick="shareDoctor('${doc.id}', '${docName}')">🔗 مشاركة</button>
-                        </div>
-                        <div class="doctor-dept">${escapeHTML(doc.department)}</div>
-                        <div class="stars">${stars} <span style="font-size:0.85rem; color:#94a3b8;">${ratingText}</span></div>
-                        ${initialHTML || '<p style="font-size:0.85rem; color:#94a3b8;">لا توجد تقييمات منشورة.</p>'}
-                        ${hiddenHTML}
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function toggleReviews(docId, btn, count) {
-            const extraDiv = document.getElementById(`more-reviews-${docId}`);
-            if (extraDiv.style.display === 'none') {
-                extraDiv.style.display = 'block';
-                btn.textContent = 'إخفاء التقييمات الإضافية';
-            } else {
-                extraDiv.style.display = 'none';
-                btn.textContent = `عرض باقي التقييمات (${count}+)`;
-            }
-        }
-
-        function applyFilters() {
-            const searchTerm = document.getElementById('nameSearch').value.toLowerCase().trim();
-            const selectedDept = document.getElementById('courseFilter').value;
-            document.getElementById('resetViewBtn').style.display = 'none';
-            
-            if (searchTerm !== '' || selectedDept !== '') {
-                document.getElementById('listTitle').textContent = '🔍 نتائج البحث';
-                const filtered = allDoctors.filter(doc => {
-                    const docName = (doc.name || '').toLowerCase();
-                    const docDept = (doc.department || '').toLowerCase();
-                    const matchesSearch = docName.includes(searchTerm) || docDept.includes(searchTerm);
-                    const matchesDept = selectedDept === '' || doc.department === selectedDept;
-                    return matchesSearch && matchesDept;
-                });
-                renderDoctors(filtered);
-            } else {
-                displayTop5();
-            }
-        }
-
-        document.getElementById('nameSearch').addEventListener('input', applyFilters);
-        document.getElementById('courseFilter').addEventListener('change', applyFilters);
-
-        document.getElementById('reviewCourseSelect').addEventListener('change', function() {
-            const selectedDept = this.value;
-            const doctorSelect = document.getElementById('reviewDoctorSelect');
-            if (!selectedDept) {
-                doctorSelect.innerHTML = '<option value="">-- اختر الدكتور --</option>';
-                return;
-            }
-            const reviewedDocs = JSON.parse(localStorage.getItem('kfu_reviewed_docs') || '{}');
-            const filteredDocs = allDoctors.filter(d => d.department === selectedDept);
-            doctorSelect.innerHTML = '<option value="">-- اختر الدكتور --</option>' + 
-                filteredDocs.map(d => {
-                    const baseName = d.name === 'غير محدد' ? 'شعبة / قسم جديد' : escapeHTML(d.name);
-                    const alreadyReviewed = reviewedDocs[d.id] ? ' ✓ (تم تقييمه)' : '';
-                    return `<option value="${d.id}">${baseName}${alreadyReviewed}</option>`;
-                }).join('');
-        });
-
-        // منع التكرار الدائم (تقييم واحد لكل دكتور)
-        document.getElementById('reviewForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const doctorId = document.getElementById('reviewDoctorSelect').value;
-            if (!doctorId) { showAlert('الرجاء اختيار الدكتور.', 'error'); return; }
-
-            const reviewedDocs = JSON.parse(localStorage.getItem('kfu_reviewed_docs') || '{}');
-            if (reviewedDocs[doctorId]) {
-                showAlert('لقد قمت بتقييم هذا الدكتور مسبقاً، لا يمكنك تقييمه مرة أخرى.', 'error');
-                return;
-            }
-            
-            const btn = this.querySelector('button');
-            btn.textContent = 'جارٍ الإرسال...'; btn.disabled = true;
-
-            const { error } = await supabaseClient.from('reviews').insert([
-                { 
-                    doctor_id: doctorId, 
-                    rating: parseInt(document.getElementById('reviewRating').value), 
-                    review_text: document.getElementById('reviewText').value.trim(), 
-                    is_approved: false 
-                }
-            ]);
-
-            btn.textContent = 'إرسال التقييم للمراجعة'; btn.disabled = false;
-            if (error) { 
-                showAlert('حدث خطأ أثناء الإرسال، حاول مرة أخرى.', 'error'); 
-            } else { 
-                reviewedDocs[doctorId] = true;
-                localStorage.setItem('kfu_reviewed_docs', JSON.stringify(reviewedDocs));
-
-                showAlert('تم الإرسال بنجاح! سيظهر تقييمك بعد المراجعة.', 'success'); 
-                this.reset(); 
-                document.getElementById('reviewDoctorSelect').innerHTML = '<option value="">-- اختر الدكتور --</option>'; 
-            }
-        });
-
-        document.getElementById('suggestionForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const btn = this.querySelector('button');
-            btn.textContent = 'جارٍ الإرسال...'; btn.disabled = true;
-            
-            const { error } = await supabaseClient.from('suggestions').insert([
-                { 
-                    suggested_name: document.getElementById('suggestName').value.trim(), 
-                    suggested_dept: document.getElementById('suggestDept').value.trim(), 
-                    is_approved: false 
-                }
-            ]);
-            
-            btn.textContent = 'إرسال الاقتراح'; btn.disabled = false;
-            if (error) { 
-                showAlert('حدث خطأ أثناء الإرسال.', 'error'); 
-            } else { 
-                showAlert('تم إرسال الاقتراح بنجاح! شكراً لمساهمتك.', 'success'); 
-                this.reset(); 
-            }
-        });
-
-        loadData();
-    </script>
-</body>
-</html>
+            allDoctors.sort((a, b) => b.weightedScore - a
